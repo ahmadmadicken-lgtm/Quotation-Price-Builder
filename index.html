@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sparepart Pricing Builder</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;font-size:13px;background:#F0F4F8;color:#1a1a1a;padding:1.5rem}
+h1{font-size:20px;font-weight:700;color:#1F4E79;margin-bottom:4px}
+.subtitle{font-size:12px;color:#666;margin-bottom:1.5rem}
+
+/* Step nav */
+.step-nav{display:flex;border:1px solid #ddd;border-radius:8px;overflow:hidden;margin-bottom:1.5rem;background:#fff}
+.step-item{flex:1;padding:10px 14px;display:flex;align-items:center;gap:8px;cursor:pointer;border-right:1px solid #ddd;background:#F8FAFC}
+.step-item:last-child{border-right:none}
+.step-item.active{background:#fff}
+.step-num{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:#fff;background:#ccc;flex-shrink:0}
+.step-item.active .step-num{background:#1F4E79}
+.step-item.done .step-num{background:#1D9E75}
+.step-label{font-size:12px;font-weight:500;color:#888}
+.step-item.active .step-label{color:#1F4E79}
+.step-item.done .step-label{color:#1D9E75}
+
+/* Cards */
+.card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:1.25rem;margin-bottom:1rem}
+.card-title{font-size:13px;font-weight:700;color:#1F4E79;margin-bottom:12px}
+
+/* Form */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
+.form-group{display:flex;flex-direction:column;gap:4px}
+.form-group label{font-size:11px;color:#666}
+.form-group input,.form-group select{height:34px;padding:0 10px;font-size:12px;border:1px solid #ddd;border-radius:6px;background:#fff;color:#1a1a1a}
+.form-group input:focus,.form-group select:focus{outline:none;border-color:#1F4E79}
+
+/* Buttons */
+.btn{padding:8px 16px;font-size:12px;font-weight:600;border-radius:6px;border:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.btn-primary{background:#1F4E79;color:#fff}
+.btn-primary:hover{background:#185FA5}
+.btn-ghost{background:#fff;color:#333;border:1px solid #ccc}
+.btn-ghost:hover{background:#F0F4F8}
+.btn-success{background:#1D9E75;color:#fff}
+.btn-success:hover{background:#0F6E56}
+.btn-danger{background:none;border:none;cursor:pointer;color:#aaa;font-size:14px;padding:2px 6px}
+.btn-danger:hover{color:#E24B4A}
+.btn-add-row{width:100%;background:none;border:1px dashed #ccc;border-radius:6px;padding:8px;font-size:12px;color:#888;cursor:pointer;margin-top:6px}
+.btn-add-row:hover{background:#F0F4F8;color:#333}
+
+/* Table */
+.tbl-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:12px}
+thead th{background:#1F4E79;color:#fff;padding:8px 8px;text-align:left;font-weight:600;white-space:nowrap}
+thead th.num{text-align:right}
+tbody td{padding:6px 8px;border-bottom:1px solid #eee;vertical-align:middle}
+tbody tr:nth-child(even){background:#EBF3FB}
+tbody td.num{text-align:right;font-variant-numeric:tabular-nums}
+tbody td input{width:100%;border:1px solid #B8D4F0;border-radius:4px;padding:3px 6px;font-size:12px;background:#fff;height:28px}
+tbody td input.num-input{text-align:right}
+tfoot td{padding:8px;font-weight:700;background:#D6E4F0;color:#1F4E79}
+tfoot td.num{text-align:right}
+.grand-row td{background:#1F4E79;color:#fff;padding:8px 10px;font-weight:700}
+.grand-row td.num{text-align:right;color:#FFE566;font-size:13px}
+
+/* Formula steps */
+.fstep{background:#F8FAFC;border:1px solid #ddd;border-radius:6px;padding:10px 12px;display:flex;align-items:center;gap:10px;margin-bottom:6px}
+.fstep-num{width:26px;height:26px;border-radius:50%;background:#1F4E79;color:#fff;font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.fstep-num.last{background:#1D9E75}
+.fstep-grid{flex:1;display:grid;grid-template-columns:130px 90px 90px 1fr;gap:8px;align-items:center}
+.fstep-grid select,.fstep-grid input[type=number]{height:30px;padding:0 8px;font-size:12px;border:1px solid #ddd;border-radius:4px;background:#fff}
+.fstep-grid input[type=text]{height:28px;padding:0 8px;font-size:11px;border:1px solid #ddd;border-radius:4px;background:#fff;width:100%}
+.fstep-grid label{font-size:10px;color:#888;display:block;margin-bottom:2px}
+.arrow{text-align:center;color:#aaa;font-size:14px;margin:2px 0}
+
+/* Metric cards */
+.metric-row{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1rem}
+.metric{background:#fff;border:1px solid #ddd;border-radius:8px;padding:12px}
+.metric-label{font-size:11px;color:#666;margin-bottom:4px}
+.metric-val{font-size:20px;font-weight:700}
+
+/* Tabs */
+.tab-row{display:flex;border-bottom:1px solid #ddd;margin-bottom:1rem}
+.tab{padding:8px 16px;font-size:12px;cursor:pointer;color:#888;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tab.active{color:#1F4E79;border-bottom-color:#1F4E79;font-weight:700}
+
+/* Empty state */
+.empty{text-align:center;padding:3rem 1rem;color:#aaa}
+.empty-icon{font-size:36px;margin-bottom:8px}
+.empty-title{font-size:13px;font-weight:600;color:#555;margin-bottom:4px}
+
+/* Btn row */
+.btn-row{display:flex;justify-content:space-between;align-items:center;margin-top:1rem}
+.btn-row-right{display:flex;justify-content:flex-end;margin-top:1rem}
+
+.panel{display:none}
+.panel.active{display:block}
+.upload-area{display:flex;gap:10px;margin-bottom:12px}
+.upload-box{flex:1;background:#F8FAFC;border:1px dashed #ccc;border-radius:8px;padding:14px;text-align:center;cursor:pointer}
+.upload-box:hover{background:#EBF3FB;border-color:#1F4E79}
+.upload-icon{font-size:26px;margin-bottom:6px}
+.upload-title{font-size:12px;font-weight:600;color:#333;margin-bottom:2px}
+.upload-sub{font-size:11px;color:#888}
+.or-divider{display:flex;align-items:center;padding:0 4px;color:#aaa;font-size:12px}
+</style>
+</head>
+<body>
+
+<h1>Sparepart Pricing Builder</h1>
+<p class="subtitle">Buat penawaran harga sparepart dalam 3 langkah mudah</p>
+
+<!-- Step Nav -->
+<div class="step-nav" id="stepNav">
+  <div class="step-item active" id="sn1" onclick="goStep(1)">
+    <div class="step-num" id="num1">1</div>
+    <div class="step-label">Setup dokumen &amp; item</div>
+  </div>
+  <div class="step-item" id="sn2" onclick="goStep(2)">
+    <div class="step-num" id="num2">2</div>
+    <div class="step-label">Formula harga</div>
+  </div>
+  <div class="step-item" id="sn3" onclick="goStep(3)">
+    <div class="step-num" id="num3">3</div>
+    <div class="step-label">Preview &amp; unduh</div>
+  </div>
+</div>
+
+<!-- PANEL 1 -->
+<div class="panel active" id="panel1">
+  <div class="card">
+    <div class="card-title">📄 Judul Dokumen</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Judul Tabel 1 (internal)</label>
+        <input id="title1" value="Tabel Perhitungan Markup Sparepart">
+      </div>
+      <div class="form-group">
+        <label>Judul Tabel 2 (penawaran customer)</label>
+        <input id="title2" value="Penawaran Harga Sparepart">
+      </div>
+    </div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label>Nama proyek / customer</label>
+        <input id="project" placeholder="contoh: PT. Maju Jaya — Perawatan Mesin">
+      </div>
+      <div class="form-group">
+        <label>Tanggal penawaran</label>
+        <input id="docdate" id="docdate">
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+      <div class="card-title" style="margin:0" id="itemCount">📋 Daftar Item</div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-ghost" onclick="document.getElementById('fileInput').click()">⬆ Upload Excel</button>
+        <button class="btn btn-primary" onclick="addRow()">＋ Tambah Baris</button>
+      </div>
+    </div>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none" onchange="handleUpload(event)">
+
+    <div id="emptyState" class="empty">
+      <div class="empty-icon">📭</div>
+      <div class="empty-title">Belum ada item</div>
+      <div style="font-size:12px">Upload file Excel atau tambah baris manual untuk mulai</div>
+    </div>
+
+    <div id="tableWrap" style="display:none">
+      <p style="font-size:11px;color:#888;margin-bottom:8px">Klik sel untuk edit langsung. Upload Excel menambah baris ke daftar ini.</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th style="width:30px">No</th>
+              <th style="min-width:130px">Part Number</th>
+              <th style="min-width:180px">Deskripsi</th>
+              <th class="num" style="width:60px">Qty</th>
+              <th style="width:70px">Unit</th>
+              <th class="num" style="width:130px">Modal/pcs (Rp)</th>
+              <th style="width:30px"></th>
+            </tr>
+          </thead>
+          <tbody id="itemBody"></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="5" style="text-align:right">Total Modal</td>
+              <td class="num" id="footerModal">0</td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="btn-row-right">
+    <button class="btn btn-primary" onclick="goStep(2)">Lanjut ke Formula →</button>
+  </div>
+</div>
+
+<!-- PANEL 2 -->
+<div class="panel" id="panel2">
+  <div class="card">
+    <div class="card-title">⚙ Langkah-langkah Formula Harga</div>
+    <p style="font-size:11px;color:#888;margin-bottom:14px">Setiap langkah = satu kolom di Tabel 1. Langkah terakhir = tambahan sebelum total final.</p>
+    <div id="fstepList"></div>
+    <button class="btn-add-row" onclick="addFstep()">＋ Tambah Langkah Formula</button>
+  </div>
+
+  <div class="card" id="previewCard" style="display:none">
+    <div class="card-title">👁 Preview Kalkulasi (3 item pertama)</div>
+    <div class="tbl-wrap">
+      <table id="previewTable"></table>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="goStep(1)">← Kembali</button>
+    <button class="btn btn-primary" onclick="goToPreview()">Preview &amp; Unduh →</button>
+  </div>
+</div>
+
+<!-- PANEL 3 -->
+<div class="panel" id="panel3">
+  <div class="metric-row">
+    <div class="metric">
+      <div class="metric-label">Total Modal</div>
+      <div class="metric-val" id="mModal" style="color:#1F4E79">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Total Penawaran</div>
+      <div class="metric-val" id="mTotal" style="color:#185FA5">—</div>
+    </div>
+    <div class="metric">
+      <div class="metric-label">Margin Keuntungan</div>
+      <div class="metric-val" id="mMargin" style="color:#1D9E75">—</div>
+    </div>
+  </div>
+
+  <div class="tab-row">
+    <div class="tab active" id="tab1" onclick="switchTab(1)">Tabel 1 — Perhitungan</div>
+    <div class="tab" id="tab2" onclick="switchTab(2)">Tabel 2 — Penawaran Customer</div>
+  </div>
+
+  <div id="preview1" class="tbl-wrap" style="margin-bottom:1rem"></div>
+  <div id="preview2" class="tbl-wrap" style="margin-bottom:1rem;display:none"></div>
+
+  <div class="btn-row">
+    <button class="btn btn-ghost" onclick="goStep(2)">← Ubah Formula</button>
+    <button class="btn btn-success" onclick="downloadExcel()">⬇ Download Excel (Tabel 1 + 2)</button>
+  </div>
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let items = [];
+let fsteps = [
+  {id:1, type:"margin", pct:10, label:"Margin 10% /pcs (Rp)"},
+  {id:2, type:"margin", pct:30, label:"Margin 30% /pcs (Rp)"},
+  {id:3, type:"margin", pct:15, label:"Margin 15% (Rp)"},
+];
+let uid = 1;
+const nextId = () => ++uid;
+
+// Set default date
+const BULAN = ["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
+const now = new Date();
+document.getElementById("docdate").value = `${BULAN[now.getMonth()]} ${now.getFullYear()}`;
+
+// ── Formatting ────────────────────────────────────────────────────────────────
+const fmt = n => (!n || n === 0) ? "0" : Math.round(n).toLocaleString("id-ID");
+
+// ── Calculation ───────────────────────────────────────────────────────────────
+function calcRow(item) {
+  if (!item.modal || item.modal === 0)
+    return { perPcs: fsteps.map(() => 0), totalSbl: 0, tambahan: 0, totalFinal: 0, finalPerPcs: 0 };
+  const n = fsteps.length;
+  let perPcs = [], prev = item.modal;
+  for (let i = 0; i < n - 1; i++) {
+    const s = fsteps[i];
+    let v = s.type === "margin" ? prev / (1 - s.pct / 100)
+          : s.type === "markup" ? prev * (1 + s.pct / 100)
+          : prev + s.pct;
+    perPcs.push(v); prev = v;
+  }
+  const last = fsteps[n - 1];
+  const tambahanPcs = last.type === "margin" ? prev * (last.pct / 100)
+                    : last.type === "markup"  ? prev * (last.pct / 100)
+                    : last.pct;
+  perPcs.push(tambahanPcs);
+  const finalPerPcs = prev + tambahanPcs;
+  return { perPcs, totalSbl: prev * item.qty, tambahan: tambahanPcs * item.qty, totalFinal: finalPerPcs * item.qty, finalPerPcs };
+}
+
+// ── Item table ────────────────────────────────────────────────────────────────
+function renderItems() {
+  const tbody = document.getElementById("itemBody");
+  tbody.innerHTML = "";
+  let totalModal = 0;
+
+  if (items.length === 0) {
+    document.getElementById("emptyState").style.display = "block";
+    document.getElementById("tableWrap").style.display = "none";
+    document.getElementById("itemCount").textContent = "📋 Daftar Item";
+    document.getElementById("footerModal").textContent = "0";
+    return;
+  }
+  document.getElementById("emptyState").style.display = "none";
+  document.getElementById("tableWrap").style.display = "block";
+  document.getElementById("itemCount").textContent = `📋 Daftar Item (${items.length} item)`;
+
+  items.forEach((it, idx) => {
+    totalModal += (it.modal || 0) * (it.qty || 0);
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td style="color:#aaa;text-align:center">${idx + 1}</td>
+      <td><input value="${it.pn||''}" placeholder="Part No" onchange="updateItem(${it.id},'pn',this.value)"></td>
+      <td><input value="${it.desc||''}" placeholder="Deskripsi" onchange="updateItem(${it.id},'desc',this.value)"></td>
+      <td><input type="number" value="${it.qty||1}" class="num-input" style="width:55px" onchange="updateItem(${it.id},'qty',+this.value)"></td>
+      <td><input value="${it.unit||'Pcs'}" style="width:55px" onchange="updateItem(${it.id},'unit',this.value)"></td>
+      <td><input type="number" value="${it.modal||0}" class="num-input" onchange="updateItem(${it.id},'modal',+this.value)"></td>
+      <td><button class="btn-danger" onclick="delRow(${it.id})" title="Hapus">✕</button></td>`;
+    tbody.appendChild(tr);
+  });
+  document.getElementById("footerModal").textContent = "Rp " + fmt(totalModal);
+}
+
+function updateItem(id, field, val) {
+  items = items.map(r => r.id === id ? { ...r, [field]: val } : r);
+  renderItems();
+}
+function delRow(id) { items = items.filter(r => r.id !== id); renderItems(); }
+function addRow() {
+  items.push({ id: nextId(), pn: "", desc: "", qty: 1, unit: "Pcs", modal: 0 });
+  renderItems();
+}
+
+// ── Upload ────────────────────────────────────────────────────────────────────
+function handleUpload(e) {
+  const file = e.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const wb = XLSX.read(ev.target.result, { type: "binary" });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header: 1 });
+    let added = 0;
+    rows.forEach((r, i) => {
+      if (!r[1] && !r[2]) return;
+      if (i === 0 && isNaN(Number(r[3]))) return; // skip header
+      items.push({ id: nextId(), pn: String(r[1]||""), desc: String(r[2]||""), qty: Number(r[3])||1, unit: String(r[4]||"Pcs"), modal: Number(r[5])||0 });
+      added++;
+    });
+    if (added) renderItems();
+  };
+  reader.readAsBinaryString(file);
+  e.target.value = "";
+}
+
+// ── Formula steps ─────────────────────────────────────────────────────────────
+function renderFsteps() {
+  const list = document.getElementById("fstepList");
+  list.innerHTML = "";
+  fsteps.forEach((s, idx) => {
+    const isLast = idx === fsteps.length - 1;
+    const baseLabel = idx === 0 ? "dari Modal" : `dari langkah ${idx}`;
+    const div = document.createElement("div");
+    div.innerHTML = `
+      <div class="fstep">
+        <div class="fstep-num ${isLast ? "last" : ""}">${idx + 1}</div>
+        <div class="fstep-grid">
+          <select onchange="updateFstep(${s.id},'type',this.value)">
+            <option value="margin" ${s.type==="margin"?"selected":""}>Margin %</option>
+            <option value="markup" ${s.type==="markup"?"selected":""}>Markup %</option>
+            <option value="nominal" ${s.type==="nominal"?"selected":""}>Nominal (Rp)</option>
+          </select>
+          <span style="font-size:11px;color:#888;text-align:center">${baseLabel}</span>
+          <div style="display:flex;align-items:center;gap:4px">
+            <input type="number" value="${s.pct}" min="0" style="width:65px" onchange="updateFstep(${s.id},'pct',+this.value)">
+            <span style="font-size:11px;color:#888">${s.type==="nominal"?"Rp":"%"}</span>
+          </div>
+          <div>
+            <label>Nama kolom</label>
+            <input type="text" value="${s.label}" onchange="updateFstep(${s.id},'label',this.value)">
+          </div>
+        </div>
+        <button class="btn-danger" onclick="delFstep(${s.id})" title="Hapus langkah">✕</button>
+      </div>
+      ${!isLast ? '<div class="arrow">↓</div>' : ""}`;
+    list.appendChild(div);
+  });
+  renderPreview();
+}
+
+function updateFstep(id, field, val) {
+  fsteps = fsteps.map(s => s.id === id ? { ...s, [field]: val } : s);
+  renderFsteps();
+}
+function delFstep(id) { if (fsteps.length > 1) { fsteps = fsteps.filter(s => s.id !== id); renderFsteps(); } }
+function addFstep() {
+  const n = fsteps.length + 1;
+  fsteps.push({ id: nextId(), type: "margin", pct: 10, label: `Langkah ${n} (Rp)` });
+  renderFsteps();
+}
+
+// ── Preview (step 2) ──────────────────────────────────────────────────────────
+function renderPreview() {
+  const card = document.getElementById("previewCard");
+  const tbl  = document.getElementById("previewTable");
+  const prev = items.slice(0, 3);
+  if (!prev.length) { card.style.display = "none"; return; }
+  card.style.display = "block";
+
+  const n = fsteps.length;
+  let html = "<thead><tr>";
+  ["Deskripsi","Modal",...fsteps.slice(0,n-1).map(s=>s.label),"Total Sbl",fsteps[n-1].label,"Total Final","Jual/pcs"]
+    .forEach((h,i) => html += `<th class="${i>0?"num":""}">${h}</th>`);
+  html += "</tr></thead><tbody>";
+
+  prev.forEach((it, idx) => {
+    const c = calcRow(it);
+    html += `<tr>
+      <td>${it.desc||"—"}</td>
+      <td class="num">${fmt(it.modal)}</td>
+      ${c.perPcs.slice(0,n-1).map(v=>`<td class="num" style="color:#185FA5">${fmt(v)}</td>`).join("")}
+      <td class="num" style="color:#1F4E79;font-weight:700">${fmt(c.totalSbl)}</td>
+      <td class="num" style="color:#854F0B">${fmt(c.tambahan)}</td>
+      <td class="num" style="color:#1A5C2A;font-weight:700">${fmt(c.totalFinal)}</td>
+      <td class="num" style="color:#1A5C2A;font-weight:700">${fmt(c.finalPerPcs)}</td>
+    </tr>`;
+  });
+  html += "</tbody>";
+  tbl.innerHTML = html;
+}
+
+// ── Step 3 preview ────────────────────────────────────────────────────────────
+function goToPreview() {
+  const computed = items.map(it => ({ ...it, ...calcRow(it) }));
+  const totalModal = computed.reduce((s,r) => s + (r.modal||0)*(r.qty||0), 0);
+  const grandTotal = computed.reduce((s,r) => s + r.totalFinal, 0);
+  const margin = grandTotal > 0 ? (grandTotal - totalModal) / grandTotal * 100 : 0;
+
+  document.getElementById("mModal").textContent = "Rp " + fmt(totalModal);
+  document.getElementById("mTotal").textContent = "Rp " + fmt(grandTotal);
+  document.getElementById("mMargin").textContent = margin.toFixed(1) + "%";
+
+  const n = fsteps.length;
+
+  // Tabel 1
+  let t1 = "<table><thead><tr>";
+  ["No","Part No","Deskripsi","Qty","Unit","Modal",...fsteps.slice(0,n-1).map(s=>s.label),"Total Sbl",fsteps[n-1].label,"Total Final","Jual/pcs"]
+    .forEach((h,i) => t1 += `<th class="${i>=3?"num":""}">${h}</th>`);
+  t1 += "</tr></thead><tbody>";
+  computed.forEach((it,idx) => {
+    t1 += `<tr>
+      <td style="color:#aaa">${idx+1}</td>
+      <td style="color:#888;font-size:11px">${it.pn||"—"}</td>
+      <td>${it.desc||"—"}</td>
+      <td class="num">${it.qty}</td>
+      <td style="color:#888">${it.unit}</td>
+      <td class="num">${fmt(it.modal)}</td>
+      ${it.perPcs.slice(0,n-1).map(v=>`<td class="num" style="color:#185FA5">${fmt(v)}</td>`).join("")}
+      <td class="num" style="color:#1F4E79;font-weight:700">${fmt(it.totalSbl)}</td>
+      <td class="num" style="color:#854F0B">${fmt(it.tambahan)}</td>
+      <td class="num" style="color:#1A5C2A;font-weight:700">${fmt(it.totalFinal)}</td>
+      <td class="num" style="color:#1A5C2A;font-weight:700">${fmt(it.finalPerPcs)}</td>
+    </tr>`;
+  });
+  t1 += `<tr style="background:#D6E4F0">
+    <td colspan="5" style="text-align:right;font-weight:700;color:#1F4E79">TOTAL</td>
+    <td class="num" style="font-weight:700;color:#1F4E79">${fmt(totalModal)}</td>
+    <td colspan="${n}"></td>
+    <td class="num" style="font-weight:700;color:#1A5C2A">${fmt(grandTotal)}</td>
+    <td></td>
+  </tr></tbody></table>`;
+  document.getElementById("preview1").innerHTML = t1;
+
+  // Tabel 2
+  let t2 = `<table><thead><tr>
+    <th>No</th><th>Part Number</th><th>Deskripsi</th>
+    <th class="num">Qty</th><th>Unit</th>
+    <th class="num">Harga Jual/pcs (Rp)</th><th class="num">Total Harga (Rp)</th>
+  </tr></thead><tbody>`;
+  computed.forEach((it,idx) => {
+    t2 += `<tr>
+      <td style="color:#aaa">${idx+1}</td>
+      <td style="color:#888;font-size:11px">${it.pn||"—"}</td>
+      <td>${it.desc||"—"}</td>
+      <td class="num">${it.qty}</td>
+      <td style="color:#888">${it.unit}</td>
+      <td class="num" style="color:#1A5C2A;font-weight:700">${fmt(it.finalPerPcs)}</td>
+      <td class="num" style="color:#1A5C2A;font-weight:700">${fmt(it.totalFinal)}</td>
+    </tr>`;
+  });
+  t2 += `</tbody><tr class="grand-row">
+    <td colspan="6">GRAND TOTAL</td>
+    <td class="num">Rp ${fmt(grandTotal)}</td>
+  </tr></table>`;
+  document.getElementById("preview2").innerHTML = t2;
+
+  goStep(3);
+}
+
+// ── Tab switch ────────────────────────────────────────────────────────────────
+function switchTab(n) {
+  document.getElementById("preview1").style.display = n === 1 ? "block" : "none";
+  document.getElementById("preview2").style.display = n === 2 ? "block" : "none";
+  document.getElementById("tab1").className = "tab" + (n===1?" active":"");
+  document.getElementById("tab2").className = "tab" + (n===2?" active":"");
+}
+
+// ── Step navigation ───────────────────────────────────────────────────────────
+function goStep(n) {
+  [1,2,3].forEach(i => {
+    document.getElementById("panel"+i).className = "panel" + (i===n?" active":"");
+    document.getElementById("sn"+i).className = "step-item" + (i===n?" active":i<n?" done":"");
+    document.getElementById("num"+i).textContent = i<n?"✓":i;
+  });
+  if (n === 2) renderFsteps();
+}
+
+// ── Download Excel ────────────────────────────────────────────────────────────
+function downloadExcel() {
+  if (!items.length) { alert("Belum ada item!"); return; }
+  const computed = items.map(it => ({ ...it, ...calcRow(it) }));
+  const totalModal = computed.reduce((s,r) => s + (r.modal||0)*(r.qty||0), 0);
+  const grandTotal = computed.reduce((s,r) => s + r.totalFinal, 0);
+  const margin = grandTotal > 0 ? (grandTotal - totalModal) / grandTotal * 100 : 0;
+  const title1 = document.getElementById("title1").value;
+  const title2 = document.getElementById("title2").value;
+  const project = document.getElementById("project").value;
+  const docdate = document.getElementById("docdate").value;
+  const subtitle = project ? `${project} | ${docdate}` : docdate;
+  const n = fsteps.length;
+  const wb = XLSX.utils.book_new();
+
+  // Sheet 1
+  const hdrs1 = ["No","Part Number","Deskripsi","Qty","Unit","Modal/pcs (Rp)"];
+  fsteps.slice(0,n-1).forEach(s => hdrs1.push(s.label));
+  hdrs1.push("Total Sbl Tambahan (Rp)", fsteps[n-1].label, "Total Jual Final (Rp)", "Harga Jual/pcs (Rp)");
+  const rows1 = [[title1],[subtitle],[],hdrs1];
+  computed.forEach((it,idx) => {
+    const row = [idx+1, it.pn, it.desc, it.qty, it.unit, it.modal||0];
+    it.perPcs.slice(0,n-1).forEach(v => row.push(Math.round(v)));
+    row.push(Math.round(it.totalSbl), Math.round(it.tambahan), Math.round(it.totalFinal), Math.round(it.finalPerPcs));
+    rows1.push(row);
+  });
+  rows1.push([]);
+  rows1.push(["TOTAL","","","","",Math.round(totalModal),...Array(n-1).fill(""),"","",Math.round(grandTotal),""]);
+  rows1.push([`Margin keuntungan: ${margin.toFixed(1)}%`]);
+  const ws1 = XLSX.utils.aoa_to_sheet(rows1);
+  ws1["!cols"] = [5,20,28,6,7,14,...Array(n+2).fill(15),16].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb, ws1, "Tabel 1 - Perhitungan");
+
+  // Sheet 2
+  const rows2 = [[title2],[subtitle],[],["No","Part Number","Deskripsi","Qty","Unit","Harga Jual/pcs (Rp)","Total Harga (Rp)"]];
+  computed.forEach((it,idx) => rows2.push([idx+1, it.pn, it.desc, it.qty, it.unit, Math.round(it.finalPerPcs), Math.round(it.totalFinal)]));
+  rows2.push([]);
+  rows2.push(["GRAND TOTAL","","","","","",Math.round(grandTotal)]);
+  const ws2 = XLSX.utils.aoa_to_sheet(rows2);
+  ws2["!cols"] = [5,22,32,7,7,18,18].map(w=>({wch:w}));
+  XLSX.utils.book_append_sheet(wb, ws2, "Tabel 2 - Penawaran");
+
+  const fname = `Penawaran${project?"_"+project.replace(/[^a-zA-Z0-9]/g,"-"):""}_${docdate.replace(/\s+/g,"-")}.xlsx`;
+  XLSX.writeFile(wb, fname);
+}
+
+// Init
+renderItems();
+</script>
+</body>
+</html>
